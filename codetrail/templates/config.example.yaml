@@ -1,0 +1,99 @@
+# CodeTrail project configuration. Copy with: codetrail init
+# Keep real API keys in environment variables, not in this file.
+providers:
+  - name: anthropic-official
+    protocol: anthropic
+    base_url: https://api.anthropic.com
+    model: claude-sonnet-4-20250514
+    api_key: ""  # empty -> read ANTHROPIC_API_KEY
+    thinking: false
+    # context_window: 200000
+    # max_output_tokens: 8192
+
+  # - name: openai-official
+  #   protocol: openai
+  #   base_url: https://api.openai.com/v1
+  #   model: gpt-4.1
+  #   api_key: ""  # empty -> read OPENAI_API_KEY
+
+  # DeepSeek cloud via OpenAI-compatible Chat Completions (verified 2026-08-18).
+  # - name: deepseek
+  #   protocol: openai-compat
+  #   base_url: https://api.deepseek.com
+  #   model: deepseek-v4-flash
+  #   api_key: ${DEEPSEEK_API_KEY}
+  #   thinking: false
+  #   context_window: 1000000
+  #   max_output_tokens: 32768
+
+# default: reads run automatically; writes and ordinary commands ask first.
+# acceptEdits: file edits are automatic; ordinary commands still ask.
+# plan: read-only planning; bypassPermissions: only for trusted prompts/repos.
+permission_mode: default
+enable_fork: true
+enable_verification_agent: false
+enable_coordinator_mode: false
+teammate_mode: ""  # set to in-process for portable team execution
+
+run_logging:
+  enabled: true
+  directory: .codetrail/runs
+  retain_days: 30
+
+# Model-call retry for connection errors, timeouts, 429 and 5xx (exponential
+# backoff with jitter, honours retry-after). A request is retried only before
+# any streamed output arrives; the SDKs' own retries are disabled.
+model_retry:
+  max_retries: 3
+  base_delay: 1.0
+  max_delay: 30.0
+  max_retry_after: 60.0
+
+# Main-agent loop limits. max_turns caps model calls per user message
+# (0 = unlimited). Loop detection appends a corrective note to a tool result
+# when the same tool is called with the same arguments and gets the same result
+# loop_warn_after times (a failing call: loop_fail_warn_after times) within the
+# last loop_window calls, and stops the turn at loop_stop_after (0 = never).
+agent_loop:
+  max_turns: 100
+  loop_detection: true
+  loop_window: 20
+  loop_warn_after: 3
+  loop_fail_warn_after: 2
+  loop_stop_after: 5
+  max_parallel_tools: 8      # concurrency-safe tools run at once per turn (0 = unlimited)
+  max_background_agents: 4   # live background sub-agents / in-process teammates (0 = unlimited)
+
+# Secret protection (all on by default). Bash does not inherit *_API_KEY/*_TOKEN/
+# *PASSWORD*/*_KEY-style variables; list names in env_allowlist to pass them through
+# (their values are still masked in tool output). Reads of .env/keys/credentials ask first.
+secrets:
+  scrub_bash_env: true
+  env_allowlist: []
+  redact_tool_output: true
+  ask_for_secret_files: true
+
+sandbox:
+  enabled: false
+  auto_allow: false
+  network_enabled: false
+
+worktree:
+  symlink_directories: [node_modules, .venv, vendor]
+  stale_cleanup_interval: 3600
+  stale_cutoff_hours: 24
+
+# MCP servers are optional. Child processes inherit only a small safe set of
+# OS variables; declare additional variables explicitly under env.
+mcp_servers: []
+  # - name: context7
+  #   command: npx
+  #   args: ["-y", "@upstash/context7-mcp"]
+  #   timeout: 60  # seconds per tool call (default 60, 0 = no limit)
+  # - name: remote-tools
+  #   url: https://example.com/mcp
+  #   transport: http  # or sse for a legacy server
+  #   headers:
+  #     Authorization: "Bearer ${MCP_ACCESS_TOKEN}"
+
+hooks: []
